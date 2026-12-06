@@ -43,3 +43,4 @@ require ITPULSE_DIR . '/inc/integrations.php';
 require ITPULSE_DIR . '/inc/blog.php';
 require ITPULSE_DIR . '/inc/tools.php';
 require ITPULSE_DIR . '/inc/ai.php';
+require ITPULSE_DIR . '/inc/post-links.php';

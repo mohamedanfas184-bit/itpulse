@@ -62,7 +62,16 @@ Each stage adds its files under `inc/` and its settings through
 - Claude API: write, improve, meta description, internal link suggestions in
   the editor; alt text for images on upload or on demand (`inc/ai.php`)
 
+## Stage 10: Smart post links ✅ (0.3.0)
+- Pick pages, posts or custom post types from a dropdown in the editor
+  instead of typing URLs (`inc/post-links.php`). Stores the post ID, so links
+  auto-update if the post slug changes. Shows a warning if the post is deleted.
+
 ## Next
 - Test every feature in a browser on a staging site
+- Lazy-load and preload enhancements (backgrounds, hero images, priority logo)
+- Missing ekwa features: phone/address dropdowns, icon, inline SVG, card link,
+  conditions, hero video, reviews, share button, sitemap, back to category,
+  reveal on click, load-more rows
 - Translations (`languages/itpulse.pot`)
-- Legacy-site importer: only if still needed
+- Legacy-site importer and ekwa converter: only if still needed
