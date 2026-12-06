@@ -1,0 +1,38 @@
+# Publishes a theme release when a version tag (v1.2.3) is pushed.
+# Sites running ITPulse pick it up as an update within six hours, or at once
+# with Appearance → ITPulse → Updates → Check now.
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the tag matches the version in style.css
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          VERSION="$(grep -m1 -E '^Version:' style.css | sed -E 's/^Version:[[:space:]]*//' | tr -d '\r')"
+          if [ "$TAG" != "$VERSION" ]; then
+            echo "::error::Tag is v$TAG but style.css says Version: $VERSION. Bump style.css first."
+            exit 1
+          fi
+
+      - name: Build itpulse.zip
+        run: |
+          mkdir -p /tmp/build/itpulse
+          rsync -a --exclude-from=.distignore ./ /tmp/build/itpulse/
+          (cd /tmp/build && zip -rq "$GITHUB_WORKSPACE/itpulse.zip" itpulse)
+
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" itpulse.zip --title "$GITHUB_REF_NAME" --generate-notes

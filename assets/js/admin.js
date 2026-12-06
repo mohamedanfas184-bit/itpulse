@@ -1,0 +1,109 @@
+/**
+ * ITPulse settings page: tabs, colour pickers and image pickers.
+ */
+( function ( $ ) {
+	'use strict';
+
+	var wrap = document.querySelector( '.itp-wrap' );
+	if ( ! wrap ) {
+		return;
+	}
+
+	var tabs = Array.prototype.slice.call( wrap.querySelectorAll( '.itp-tab' ) );
+	var panes = Array.prototype.slice.call( wrap.querySelectorAll( '.itp-pane' ) );
+	var referer = wrap.querySelector( 'input[name="_wp_http_referer"]' );
+
+	/* ---------- Tabs ---------- */
+
+	function activate( slug, moveFocus ) {
+		var tab = tabs.filter( function ( t ) { return t.dataset.tab === slug; } )[ 0 ];
+		if ( ! tab ) {
+			return;
+		}
+		tabs.forEach( function ( t ) {
+			var on = t === tab;
+			t.classList.toggle( 'is-active', on );
+			t.setAttribute( 'aria-selected', on ? 'true' : 'false' );
+			t.setAttribute( 'tabindex', on ? '0' : '-1' );
+		} );
+		panes.forEach( function ( p ) {
+			p.hidden = p.dataset.tab !== slug;
+		} );
+		if ( moveFocus ) {
+			tab.focus();
+		}
+
+		// Keep the tab in the address bar, and return to it after saving.
+		var url = new URL( window.location.href );
+		url.searchParams.set( 'tab', slug );
+		url.searchParams.delete( 'settings-updated' );
+		url.searchParams.delete( 'itpulse_checked' );
+		window.history.replaceState( null, '', url.toString() );
+		if ( referer ) {
+			referer.value = url.pathname + url.search;
+		}
+	}
+
+	tabs.forEach( function ( tab, index ) {
+		tab.addEventListener( 'click', function ( event ) {
+			event.preventDefault();
+			activate( tab.dataset.tab, false );
+		} );
+		tab.addEventListener( 'keydown', function ( event ) {
+			var next = null;
+			if ( 'ArrowRight' === event.key ) {
+				next = tabs[ ( index + 1 ) % tabs.length ];
+			} else if ( 'ArrowLeft' === event.key ) {
+				next = tabs[ ( index - 1 + tabs.length ) % tabs.length ];
+			} else if ( 'Home' === event.key ) {
+				next = tabs[ 0 ];
+			} else if ( 'End' === event.key ) {
+				next = tabs[ tabs.length - 1 ];
+			}
+			if ( next ) {
+				event.preventDefault();
+				activate( next.dataset.tab, true );
+			}
+		} );
+	} );
+
+	var current = wrap.querySelector( '.itp-tab.is-active' );
+	if ( current ) {
+		activate( current.dataset.tab, false );
+	}
+
+	/* ---------- Colour pickers ---------- */
+
+	if ( $.fn.wpColorPicker ) {
+		$( '.itp-color' ).wpColorPicker();
+	}
+
+	/* ---------- Image pickers ---------- */
+
+	$( wrap ).on( 'click', '.itp-media__choose', function () {
+		var box = $( this ).closest( '.itp-media' );
+		var frame = wp.media( {
+			title: window.itpulseAdmin ? window.itpulseAdmin.mediaTitle : '',
+			button: { text: window.itpulseAdmin ? window.itpulseAdmin.mediaButton : '' },
+			library: { type: 'image' },
+			multiple: false
+		} );
+		frame.on( 'select', function () {
+			var image = frame.state().get( 'selection' ).first().toJSON();
+			var size = image.sizes && image.sizes.medium ? image.sizes.medium : image;
+			box.find( 'input[type="hidden"]' ).val( image.id );
+			box.find( '.itp-media__preview' ).empty().append(
+				$( '<img class="itp-media__img" alt="">' ).attr( 'src', size.url )
+			);
+			box.attr( 'data-has-image', '1' );
+		} );
+		frame.open();
+	} );
+
+	$( wrap ).on( 'click', '.itp-media__remove', function () {
+		var box = $( this ).closest( '.itp-media' );
+		box.find( 'input[type="hidden"]' ).val( '' );
+		box.find( '.itp-media__preview' ).empty();
+		box.attr( 'data-has-image', '0' );
+	} );
+}( jQuery ) );

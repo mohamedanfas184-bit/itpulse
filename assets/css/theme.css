@@ -1,0 +1,37 @@
+/* Front-end and editor styles that theme.json cannot express. */
+
+.itp-site-header {
+	padding-top: var(--wp--preset--spacing--20);
+	padding-bottom: var(--wp--preset--spacing--20);
+	border-bottom: 1px solid rgba(0, 0, 0, .08);
+}
+
+.itp-main {
+	padding-top: var(--wp--preset--spacing--40);
+	padding-bottom: var(--wp--preset--spacing--50);
+}
+
+.itp-site-footer {
+	padding-top: var(--wp--preset--spacing--40);
+	padding-bottom: var(--wp--preset--spacing--30);
+	background: var(--wp--preset--color--surface);
+	color: var(--wp--preset--color--muted);
+	font-size: var(--wp--preset--font-size--small);
+}
+
+.itp-site-footer .itp-footer-name {
+	color: var(--wp--preset--color--contrast);
+	font-size: var(--wp--preset--font-size--medium);
+	font-weight: 600;
+}
+
+.itp-copyright {
+	margin-top: var(--wp--preset--spacing--30);
+	padding-top: var(--wp--preset--spacing--20);
+	border-top: 1px solid rgba(0, 0, 0, .08);
+}
+
+.itp-post-meta {
+	color: var(--wp--preset--color--muted);
+	font-size: var(--wp--preset--font-size--small);
+}
