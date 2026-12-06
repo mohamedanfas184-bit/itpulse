@@ -106,4 +106,59 @@
 		box.find( '.itp-media__preview' ).empty();
 		box.attr( 'data-has-image', '0' );
 	} );
+
+	/* ---------- Repeaters ---------- */
+
+	var counter = 0;
+
+	$( wrap ).on( 'click', '.itp-repeater__add', function () {
+		var repeater = $( this ).closest( '.itp-repeater' );
+		var template = repeater.children( 'template' )[ 0 ];
+		// A unique index; the server re-indexes items on save.
+		var index = 'n' + Date.now().toString( 36 ) + ( counter++ );
+		var html = template.innerHTML.split( '__i__' ).join( index );
+		var item = $( html );
+		repeater.children( '.itp-repeater__items' ).append( item );
+		if ( $.fn.wpColorPicker ) {
+			item.find( '.itp-color' ).wpColorPicker();
+		}
+		item.find( 'input, select, textarea' ).first().trigger( 'focus' );
+	} );
+
+	$( wrap ).on( 'click', '.itp-repeater__remove', function ( event ) {
+		event.preventDefault();
+		var item = $( this ).closest( '.itp-repeater__item' );
+		var title = item.find( '.itp-repeater__title' ).first().text();
+		// eslint-disable-next-line no-alert
+		if ( window.confirm( 'Remove “' + title + '”?' ) ) {
+			item.remove();
+		}
+	} );
+
+	$( wrap ).on( 'click', '.itp-repeater__up, .itp-repeater__down', function ( event ) {
+		event.preventDefault();
+		var item = $( this ).closest( '.itp-repeater__item' );
+		if ( $( this ).hasClass( 'itp-repeater__up' ) ) {
+			item.prev( '.itp-repeater__item' ).before( item );
+		} else {
+			item.next( '.itp-repeater__item' ).after( item );
+		}
+	} );
+
+	// Keep each card's title in step with its title field.
+	$( wrap ).on( 'input', '.itp-repeater__body input', function () {
+		var repeater = $( this ).closest( '.itp-repeater' );
+		var key = repeater.data( 'titleField' );
+		var name = this.name || '';
+		if ( ! key || name.slice( -( key.length + 2 ) ) !== '[' + key + ']' ) {
+			return;
+		}
+		$( this ).closest( '.itp-repeater__item' ).find( '.itp-repeater__title' ).first()
+			.text( this.value || repeater.data( 'itemLabel' ) );
+	} );
+
+	// Dim a day's times when it is marked closed.
+	$( wrap ).on( 'change', '.itp-hours__closed input', function () {
+		$( this ).closest( 'tr' ).toggleClass( 'is-closed', this.checked );
+	} );
 }( jQuery ) );

@@ -1,0 +1,29 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "itpulse/breadcrumbs",
+	"title": "Breadcrumbs",
+	"category": "itpulse",
+	"icon": "arrow-right-alt2",
+	"description": "The path from the home page to the current page, with BreadcrumbList structured data.",
+	"textdomain": "itpulse",
+	"attributes": {
+		"homeLabel": { "type": "string", "default": "Home" },
+		"separator": { "type": "string", "default": "›" },
+		"showCurrent": { "type": "boolean", "default": true }
+	},
+	"supports": {
+		"html": false,
+		"color": { "text": true, "link": true },
+		"spacing": { "margin": true, "padding": true },
+		"typography": { "fontSize": true }
+	},
+	"render": "file:./render.php",
+	"itpulse": {
+		"controls": [
+			{ "attr": "homeLabel", "type": "text", "label": "Home label" },
+			{ "attr": "separator", "type": "text", "label": "Separator" },
+			{ "attr": "showCurrent", "type": "toggle", "label": "Show the current page" }
+		]
+	}
+}

@@ -1,0 +1,20 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/theme.json",
+	"version": 3,
+	"title": "Brand",
+	"slug": "section-brand",
+	"blockTypes": [ "core/group", "core/columns", "core/cover" ],
+	"styles": {
+		"color": { "background": "var:preset|color|primary", "text": "var:preset|color|base" },
+		"spacing": {
+			"padding": { "top": "var:preset|spacing|50", "bottom": "var:preset|spacing|50" }
+		},
+		"elements": {
+			"link": { "color": { "text": "var:preset|color|base" } },
+			"heading": { "color": { "text": "var:preset|color|base" } },
+			"button": {
+				"color": { "background": "var:preset|color|base", "text": "var:preset|color|primary" }
+			}
+		}
+	}
+}

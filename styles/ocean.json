@@ -1,0 +1,17 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/theme.json",
+	"version": 3,
+	"title": "Ocean",
+	"settings": {
+		"color": {
+			"palette": [
+				{ "slug": "primary", "name": "Primary", "color": "#0e6ba8" },
+				{ "slug": "secondary", "name": "Secondary", "color": "#0a2472" },
+				{ "slug": "base", "name": "Base", "color": "#ffffff" },
+				{ "slug": "surface", "name": "Surface", "color": "#eef6fb" },
+				{ "slug": "contrast", "name": "Contrast", "color": "#0b1d2c" },
+				{ "slug": "muted", "name": "Muted", "color": "#46596a" }
+			]
+		}
+	}
+}

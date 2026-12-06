@@ -1,0 +1,20 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/theme.json",
+	"version": 3,
+	"title": "Dark",
+	"slug": "section-dark",
+	"blockTypes": [ "core/group", "core/columns", "core/cover" ],
+	"styles": {
+		"color": { "background": "var:preset|color|contrast", "text": "var:preset|color|base" },
+		"spacing": {
+			"padding": { "top": "var:preset|spacing|50", "bottom": "var:preset|spacing|50" }
+		},
+		"elements": {
+			"link": { "color": { "text": "var:preset|color|base" } },
+			"heading": { "color": { "text": "var:preset|color|base" } },
+			"button": {
+				"color": { "background": "var:preset|color|base", "text": "var:preset|color|contrast" }
+			}
+		}
+	}
+}

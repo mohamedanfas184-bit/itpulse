@@ -1,0 +1,28 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "itpulse/opening-hours",
+	"title": "Opening Hours",
+	"category": "itpulse",
+	"icon": "clock",
+	"description": "A location's opening hours, with today highlighted.",
+	"keywords": [ "hours", "schedule", "open" ],
+	"textdomain": "itpulse",
+	"attributes": {
+		"location": { "type": "number", "default": 1 },
+		"group": { "type": "boolean", "default": true }
+	},
+	"supports": {
+		"html": false,
+		"color": { "text": true, "background": true },
+		"spacing": { "margin": true, "padding": true },
+		"typography": { "fontSize": true }
+	},
+	"render": "file:./render.php",
+	"itpulse": {
+		"controls": [
+			{ "attr": "location", "type": "select", "label": "Location", "options": "locations" },
+			{ "attr": "group", "type": "toggle", "label": "Combine days with the same hours" }
+		]
+	}
+}

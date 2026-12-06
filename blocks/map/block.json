@@ -1,0 +1,31 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "itpulse/map",
+	"title": "Location Map",
+	"category": "itpulse",
+	"icon": "location",
+	"description": "A Google map of a location. Can wait for a click before loading, which is faster and more private.",
+	"keywords": [ "google maps", "directions" ],
+	"textdomain": "itpulse",
+	"attributes": {
+		"location": { "type": "number", "default": 1 },
+		"zoom": { "type": "number", "default": 15 },
+		"height": { "type": "number", "default": 380 },
+		"clickToLoad": { "type": "boolean", "default": true }
+	},
+	"supports": {
+		"html": false,
+		"align": [ "wide", "full" ],
+		"spacing": { "margin": true }
+	},
+	"render": "file:./render.php",
+	"itpulse": {
+		"controls": [
+			{ "attr": "location", "type": "select", "label": "Location", "options": "locations" },
+			{ "attr": "zoom", "type": "range", "label": "Zoom", "min": 3, "max": 20 },
+			{ "attr": "height", "type": "range", "label": "Height (px)", "min": 200, "max": 800, "step": 10 },
+			{ "attr": "clickToLoad", "type": "toggle", "label": "Load the map only when clicked" }
+		]
+	}
+}

@@ -20,6 +20,29 @@ add_action(
 	'wp_enqueue_scripts',
 	function () {
 		wp_enqueue_style( 'itpulse', ITPULSE_URI . '/assets/css/theme.css', array(), ITPULSE_VERSION );
+		wp_enqueue_script(
+			'itpulse-front',
+			ITPULSE_URI . '/assets/js/front.js',
+			array(),
+			ITPULSE_VERSION,
+			array(
+				'strategy'  => 'defer',
+				'in_footer' => true,
+			)
+		);
+		wp_add_inline_script(
+			'itpulse-front',
+			'window.itpulseFront = ' . wp_json_encode(
+				array(
+					'trackClicks' => (bool) itpulse_setting( 'track_clicks', 1 ),
+					'i18n'        => array(
+						'prev' => __( 'Previous', 'itpulse' ),
+						'next' => __( 'Next', 'itpulse' ),
+					),
+				)
+			) . ';',
+			'before'
+		);
 	}
 );
 

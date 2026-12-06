@@ -153,8 +153,11 @@ function itpulse_sanitize_settings( $input ) {
 			continue;
 		}
 		if ( ! array_key_exists( $key, $input ) ) {
+			// Unticked checkboxes and emptied repeaters send nothing at all.
 			if ( $is_form && 'checkbox' === $field['type'] ) {
 				$clean[ $key ] = 0;
+			} elseif ( $is_form && 'repeater' === $field['type'] ) {
+				$clean[ $key ] = array();
 			}
 			continue;
 		}
@@ -178,6 +181,12 @@ function itpulse_sanitize_settings( $input ) {
 function itpulse_sanitize_field( $value, $field ) {
 	if ( isset( $field['sanitize'] ) && is_callable( $field['sanitize'] ) ) {
 		return call_user_func( $field['sanitize'], $value, $field );
+	}
+	if ( 'repeater' === $field['type'] ) {
+		return itpulse_sanitize_repeater( $value, $field );
+	}
+	if ( 'hours' === $field['type'] ) {
+		return itpulse_sanitize_hours( $value );
 	}
 	if ( is_array( $value ) ) {
 		return $field['default'];
@@ -217,9 +226,108 @@ function itpulse_sanitize_field( $value, $field ) {
 			return sanitize_textarea_field( $value );
 		case 'password':
 			return trim( sanitize_text_field( $value ) );
+		case 'code':
+			// Raw scripts only from users allowed to post unfiltered HTML.
+			return current_user_can( 'unfiltered_html' ) ? trim( $value ) : wp_kses_post( trim( $value ) );
 		default:
 			return sanitize_text_field( $value );
 	}
+}
+
+/**
+ * Fill in the keys every field definition has.
+ *
+ * @param array $field Field definition.
+ * @return array
+ */
+function itpulse_field_defaults( $field ) {
+	return wp_parse_args(
+		$field,
+		array(
+			'type'        => 'text',
+			'label'       => '',
+			'description' => '',
+			'default'     => '',
+			'placeholder' => '',
+		)
+	);
+}
+
+/**
+ * Sanitise a repeater: a list of items, each sanitised field by field.
+ * Items with nothing filled in are dropped; the list is re-indexed.
+ *
+ * @param mixed $value Raw items.
+ * @param array $field Repeater definition (its sub-fields in 'fields').
+ * @return array
+ */
+function itpulse_sanitize_repeater( $value, $field ) {
+	$items = array();
+	foreach ( (array) $value as $raw ) {
+		if ( ! is_array( $raw ) ) {
+			continue;
+		}
+		$item   = array();
+		$filled = false;
+		foreach ( (array) ( $field['fields'] ?? array() ) as $sub => $subfield ) {
+			$subfield     = itpulse_field_defaults( $subfield );
+			$item[ $sub ] = itpulse_sanitize_field( $raw[ $sub ] ?? '', $subfield );
+			if ( ! in_array( $subfield['type'], array( 'hours', 'checkbox' ), true ) && '' !== (string) $item[ $sub ] ) {
+				$filled = true;
+			}
+		}
+		if ( $filled ) {
+			$items[] = $item;
+		}
+	}
+	return $items;
+}
+
+/**
+ * Days of the week, keyed by their schema.org names.
+ *
+ * @return array<string, string>
+ */
+function itpulse_weekdays() {
+	return array(
+		'Monday'    => __( 'Monday', 'itpulse' ),
+		'Tuesday'   => __( 'Tuesday', 'itpulse' ),
+		'Wednesday' => __( 'Wednesday', 'itpulse' ),
+		'Thursday'  => __( 'Thursday', 'itpulse' ),
+		'Friday'    => __( 'Friday', 'itpulse' ),
+		'Saturday'  => __( 'Saturday', 'itpulse' ),
+		'Sunday'    => __( 'Sunday', 'itpulse' ),
+	);
+}
+
+/**
+ * Sanitise a week of opening hours: day → open, close (HH:MM), closed (0|1).
+ *
+ * @param mixed $value Raw hours.
+ * @return array
+ */
+function itpulse_sanitize_hours( $value ) {
+	$value = is_array( $value ) ? $value : array();
+	$week  = array();
+	foreach ( array_keys( itpulse_weekdays() ) as $day ) {
+		$row          = isset( $value[ $day ] ) && is_array( $value[ $day ] ) ? $value[ $day ] : array();
+		$week[ $day ] = array(
+			'open'   => itpulse_sanitize_time( $row['open'] ?? '' ),
+			'close'  => itpulse_sanitize_time( $row['close'] ?? '' ),
+			'closed' => empty( $row['closed'] ) ? 0 : 1,
+		);
+	}
+	return $week;
+}
+
+/**
+ * A 24-hour HH:MM time, or ''.
+ *
+ * @param mixed $value Raw time.
+ * @return string
+ */
+function itpulse_sanitize_time( $value ) {
+	return preg_match( '/^([01]\d|2[0-3]):[0-5]\d$/', trim( (string) $value ) ) ? trim( (string) $value ) : '';
 }
 
 /* -------------------------------------------------------------------------
@@ -357,135 +465,273 @@ function itpulse_render_settings_page() {
 	<?php
 }
 
+
 /**
- * Render one field row.
+ * Render one labelled field row.
  *
  * @param string $key    Setting name.
  * @param array  $field  Field definition.
  * @param array  $values Saved settings.
  */
 function itpulse_render_field( $key, $field, $values ) {
-	$field = wp_parse_args(
-		$field,
-		array(
-			'type'        => 'text',
-			'label'       => '',
-			'description' => '',
-			'default'     => '',
-			'placeholder' => '',
-		)
-	);
-	$id    = 'itp-' . $key;
-	$name  = ITPULSE_OPTION . '[' . $key . ']';
+	$field = itpulse_field_defaults( $field );
 	$value = array_key_exists( $key, $values ) ? $values[ $key ] : $field['default'];
-	$type  = $field['type'];
-	$desc  = '' !== $field['description'] ? ' aria-describedby="' . esc_attr( $id . '-desc' ) . '"' : '';
+	itpulse_render_field_row( $field, ITPULSE_OPTION . '[' . $key . ']', 'itp-' . $key, $value );
+}
+
+/**
+ * Render a field row given its full input name and id. Used for top-level
+ * fields and for fields inside repeater items.
+ *
+ * @param array  $field Field definition (defaults filled in).
+ * @param string $name  Input name.
+ * @param string $id    Input id.
+ * @param mixed  $value Current value.
+ */
+function itpulse_render_field_row( $field, $name, $id, $value ) {
+	$type     = $field['type'];
+	$grouped  = in_array( $type, array( 'checkbox', 'hours', 'repeater' ), true );
+	$desc_id  = $id . '-desc';
+	$desc_att = '' !== $field['description'] ? ' aria-describedby="' . esc_attr( $desc_id ) . '"' : '';
 	?>
 	<div class="itp-field itp-field--<?php echo esc_attr( $type ); ?>">
 		<div class="itp-field__label">
-			<?php if ( 'checkbox' === $type ) : ?>
+			<?php if ( $grouped ) : ?>
 				<span id="<?php echo esc_attr( $id . '-label' ); ?>"><?php echo esc_html( $field['label'] ); ?></span>
 			<?php else : ?>
 				<label for="<?php echo esc_attr( $id ); ?>"><?php echo esc_html( $field['label'] ); ?></label>
 			<?php endif; ?>
 		</div>
 		<div class="itp-field__control">
-			<?php
-			switch ( $type ) {
-				case 'textarea':
-					printf(
-						'<textarea id="%1$s" name="%2$s" rows="%3$d" placeholder="%4$s"%5$s>%6$s</textarea>',
-						esc_attr( $id ),
-						esc_attr( $name ),
-						(int) ( $field['rows'] ?? 4 ),
-						esc_attr( $field['placeholder'] ),
-						$desc, // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above.
-						esc_textarea( (string) $value )
-					);
-					break;
-
-				case 'checkbox':
-					?>
-					<label class="itp-switch">
-						<input type="checkbox" id="<?php echo esc_attr( $id ); ?>" name="<?php echo esc_attr( $name ); ?>" value="1" aria-labelledby="<?php echo esc_attr( $id . '-label' ); ?>" <?php checked( ! empty( $value ) ); ?><?php echo $desc; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?> />
-						<span class="itp-switch__track" aria-hidden="true"></span>
-					</label>
-					<?php
-					break;
-
-				case 'select':
-					printf( '<select id="%1$s" name="%2$s"%3$s>', esc_attr( $id ), esc_attr( $name ), $desc ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-					foreach ( (array) ( $field['choices'] ?? array() ) as $choice => $label ) {
-						printf( '<option value="%1$s"%2$s>%3$s</option>', esc_attr( $choice ), selected( (string) $value, (string) $choice, false ), esc_html( $label ) );
-					}
-					echo '</select>';
-					break;
-
-				case 'color':
-					printf(
-						'<input type="text" class="itp-color" id="%1$s" name="%2$s" value="%3$s" data-default-color="%4$s"%5$s />',
-						esc_attr( $id ),
-						esc_attr( $name ),
-						esc_attr( (string) $value ),
-						esc_attr( (string) $field['default'] ),
-						$desc // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-					);
-					break;
-
-				case 'media':
-					$image = $value ? wp_get_attachment_image( (int) $value, 'medium', false, array( 'class' => 'itp-media__img' ) ) : '';
-					?>
-					<div class="itp-media" data-has-image="<?php echo $image ? '1' : '0'; ?>">
-						<input type="hidden" id="<?php echo esc_attr( $id ); ?>" name="<?php echo esc_attr( $name ); ?>" value="<?php echo esc_attr( (string) $value ); ?>" />
-						<div class="itp-media__preview"><?php echo $image; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- core markup. ?></div>
-						<button type="button" class="button itp-btn itp-media__choose"><?php esc_html_e( 'Choose image', 'itpulse' ); ?></button>
-						<button type="button" class="button itp-btn itp-btn--danger itp-media__remove"><?php esc_html_e( 'Remove', 'itpulse' ); ?></button>
-					</div>
-					<?php
-					break;
-
-				case 'password':
-					$is_set = '' !== (string) $value;
-					printf(
-						'<input type="password" id="%1$s" name="%2$s" value="" autocomplete="new-password" placeholder="%3$s"%4$s />',
-						esc_attr( $id ),
-						esc_attr( $name ),
-						esc_attr( $is_set ? __( 'Saved. Leave blank to keep it.', 'itpulse' ) : $field['placeholder'] ),
-						$desc // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-					);
-					if ( $is_set ) {
-						printf(
-							'<label class="itp-inline-check"><input type="checkbox" name="%1$s" value="1" /> %2$s</label>',
-							esc_attr( ITPULSE_OPTION . '[' . $key . '__clear]' ),
-							esc_html__( 'Remove the saved value', 'itpulse' )
-						);
-					}
-					break;
-
-				default:
-					$input_type = in_array( $type, array( 'email', 'url', 'tel', 'number' ), true ) ? $type : 'text';
-					$extra      = '';
-					foreach ( array( 'min', 'max', 'step' ) as $attr ) {
-						if ( isset( $field[ $attr ] ) ) {
-							$extra .= sprintf( ' %s="%s"', $attr, esc_attr( (string) $field[ $attr ] ) );
-						}
-					}
-					printf(
-						'<input type="%1$s" id="%2$s" name="%3$s" value="%4$s" placeholder="%5$s"%6$s%7$s />',
-						esc_attr( $input_type ),
-						esc_attr( $id ),
-						esc_attr( $name ),
-						esc_attr( (string) $value ),
-						esc_attr( $field['placeholder'] ),
-						$extra, // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above.
-						$desc // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-					);
-			}
-			?>
+			<?php itpulse_render_control( $field, $name, $id, $value, $desc_att ); ?>
 			<?php if ( '' !== $field['description'] ) : ?>
-				<p class="itp-field__help" id="<?php echo esc_attr( $id . '-desc' ); ?>"><?php echo wp_kses_post( $field['description'] ); ?></p>
+				<p class="itp-field__help" id="<?php echo esc_attr( $desc_id ); ?>"><?php echo wp_kses_post( $field['description'] ); ?></p>
 			<?php endif; ?>
 		</div>
 	</div>
+	<?php
+}
+
+/**
+ * Render just the input(s) for a field.
+ *
+ * @param array  $field    Field definition.
+ * @param string $name     Input name.
+ * @param string $id       Input id.
+ * @param mixed  $value    Current value.
+ * @param string $desc_att Pre-escaped aria-describedby attribute, or ''.
+ */
+function itpulse_render_control( $field, $name, $id, $value, $desc_att = '' ) {
+	// phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped -- $desc_att and $extra are built from escaped parts.
+	switch ( $field['type'] ) {
+		case 'textarea':
+		case 'code':
+			printf(
+				'<textarea id="%1$s" name="%2$s" rows="%3$d" placeholder="%4$s" class="%5$s"%6$s%7$s>%8$s</textarea>',
+				esc_attr( $id ),
+				esc_attr( $name ),
+				(int) ( $field['rows'] ?? ( 'code' === $field['type'] ? 6 : 4 ) ),
+				esc_attr( $field['placeholder'] ),
+				'code' === $field['type'] ? 'itp-code' : '',
+				'code' === $field['type'] ? ' spellcheck="false"' : '',
+				$desc_att,
+				esc_textarea( is_scalar( $value ) ? (string) $value : '' )
+			);
+			break;
+
+		case 'checkbox':
+			?>
+			<label class="itp-switch">
+				<input type="checkbox" id="<?php echo esc_attr( $id ); ?>" name="<?php echo esc_attr( $name ); ?>" value="1" aria-labelledby="<?php echo esc_attr( $id . '-label' ); ?>" <?php checked( ! empty( $value ) ); ?><?php echo $desc_att; ?> />
+				<span class="itp-switch__track" aria-hidden="true"></span>
+			</label>
+			<?php
+			break;
+
+		case 'select':
+			printf( '<select id="%1$s" name="%2$s"%3$s>', esc_attr( $id ), esc_attr( $name ), $desc_att );
+			foreach ( (array) ( $field['choices'] ?? array() ) as $choice => $label ) {
+				printf( '<option value="%1$s"%2$s>%3$s</option>', esc_attr( $choice ), selected( (string) $value, (string) $choice, false ), esc_html( $label ) );
+			}
+			echo '</select>';
+			break;
+
+		case 'color':
+			printf(
+				'<input type="text" class="itp-color" id="%1$s" name="%2$s" value="%3$s" data-default-color="%4$s"%5$s />',
+				esc_attr( $id ),
+				esc_attr( $name ),
+				esc_attr( (string) $value ),
+				esc_attr( (string) $field['default'] ),
+				$desc_att
+			);
+			break;
+
+		case 'media':
+			$image = $value ? wp_get_attachment_image( (int) $value, 'medium', false, array( 'class' => 'itp-media__img' ) ) : '';
+			?>
+			<div class="itp-media" data-has-image="<?php echo $image ? '1' : '0'; ?>">
+				<input type="hidden" id="<?php echo esc_attr( $id ); ?>" name="<?php echo esc_attr( $name ); ?>" value="<?php echo esc_attr( (string) $value ); ?>" />
+				<div class="itp-media__preview"><?php echo $image; ?></div>
+				<button type="button" class="button itp-btn itp-media__choose"><?php esc_html_e( 'Choose image', 'itpulse' ); ?></button>
+				<button type="button" class="button itp-btn itp-btn--danger itp-media__remove"><?php esc_html_e( 'Remove', 'itpulse' ); ?></button>
+			</div>
+			<?php
+			break;
+
+		case 'password':
+			$is_set = '' !== (string) $value;
+			printf(
+				'<input type="password" id="%1$s" name="%2$s" value="" autocomplete="new-password" placeholder="%3$s"%4$s />',
+				esc_attr( $id ),
+				esc_attr( $name ),
+				esc_attr( $is_set ? __( 'Saved. Leave blank to keep it.', 'itpulse' ) : $field['placeholder'] ),
+				$desc_att
+			);
+			if ( $is_set ) {
+				// "key" → "key__clear", keeping the option array wrapper.
+				$clear = preg_replace( '/\]$/', '__clear]', $name );
+				printf(
+					'<label class="itp-inline-check"><input type="checkbox" name="%1$s" value="1" /> %2$s</label>',
+					esc_attr( $clear ),
+					esc_html__( 'Remove the saved value', 'itpulse' )
+				);
+			}
+			break;
+
+		case 'hours':
+			itpulse_render_hours( $name, $id, is_array( $value ) ? $value : array() );
+			break;
+
+		case 'repeater':
+			itpulse_render_repeater( $field, $name, $id, is_array( $value ) ? $value : array() );
+			break;
+
+		default:
+			$input_type = in_array( $field['type'], array( 'email', 'url', 'tel', 'number', 'time' ), true ) ? $field['type'] : 'text';
+			$extra      = '';
+			foreach ( array( 'min', 'max', 'step' ) as $attr ) {
+				if ( isset( $field[ $attr ] ) ) {
+					$extra .= sprintf( ' %s="%s"', $attr, esc_attr( (string) $field[ $attr ] ) );
+				}
+			}
+			printf(
+				'<input type="%1$s" id="%2$s" name="%3$s" value="%4$s" placeholder="%5$s"%6$s%7$s />',
+				esc_attr( $input_type ),
+				esc_attr( $id ),
+				esc_attr( $name ),
+				esc_attr( is_scalar( $value ) ? (string) $value : '' ),
+				esc_attr( $field['placeholder'] ),
+				$extra,
+				$desc_att
+			);
+	}
+	// phpcs:enable
+}
+
+/**
+ * Seven rows of open / close times with a "Closed" switch.
+ *
+ * @param string $name  Input name prefix.
+ * @param string $id    Id prefix.
+ * @param array  $value Saved week.
+ */
+function itpulse_render_hours( $name, $id, $value ) {
+	?>
+	<table class="itp-hours" role="presentation">
+		<?php
+		foreach ( itpulse_weekdays() as $day => $label ) :
+			$row  = isset( $value[ $day ] ) && is_array( $value[ $day ] ) ? $value[ $day ] : array();
+			$base = $name . '[' . $day . ']';
+			$did  = $id . '-' . strtolower( $day );
+			?>
+			<tr class="<?php echo ! empty( $row['closed'] ) ? 'is-closed' : ''; ?>">
+				<th scope="row"><?php echo esc_html( $label ); ?></th>
+				<td>
+					<label class="screen-reader-text" for="<?php echo esc_attr( $did . '-open' ); ?>"><?php echo esc_html( sprintf( /* translators: %s: day. */ __( '%s opens', 'itpulse' ), $label ) ); ?></label>
+					<input type="time" id="<?php echo esc_attr( $did . '-open' ); ?>" name="<?php echo esc_attr( $base . '[open]' ); ?>" value="<?php echo esc_attr( $row['open'] ?? '' ); ?>" />
+					<span aria-hidden="true">–</span>
+					<label class="screen-reader-text" for="<?php echo esc_attr( $did . '-close' ); ?>"><?php echo esc_html( sprintf( /* translators: %s: day. */ __( '%s closes', 'itpulse' ), $label ) ); ?></label>
+					<input type="time" id="<?php echo esc_attr( $did . '-close' ); ?>" name="<?php echo esc_attr( $base . '[close]' ); ?>" value="<?php echo esc_attr( $row['close'] ?? '' ); ?>" />
+				</td>
+				<td>
+					<label class="itp-inline-check itp-hours__closed">
+						<input type="checkbox" name="<?php echo esc_attr( $base . '[closed]' ); ?>" value="1" <?php checked( ! empty( $row['closed'] ) ); ?> />
+						<?php esc_html_e( 'Closed', 'itpulse' ); ?>
+					</label>
+				</td>
+			</tr>
+		<?php endforeach; ?>
+	</table>
+	<?php
+}
+
+/**
+ * A list of items, each a card of sub-fields, that can be added, removed and
+ * reordered. New items are cloned from a <template> whose names carry the
+ * placeholder __i__, which the script swaps for a unique index.
+ *
+ * @param array  $field Repeater definition.
+ * @param string $name  Input name prefix.
+ * @param string $id    Id prefix.
+ * @param array  $items Saved items.
+ */
+function itpulse_render_repeater( $field, $name, $id, $items ) {
+	$subfields  = (array) ( $field['fields'] ?? array() );
+	$item_label = $field['item_label'] ?? __( 'Item', 'itpulse' );
+	$title_key  = $field['title_field'] ?? (string) key( $subfields );
+	?>
+	<div class="itp-repeater" data-title-field="<?php echo esc_attr( $title_key ); ?>" data-item-label="<?php echo esc_attr( $item_label ); ?>">
+		<div class="itp-repeater__items">
+			<?php
+			foreach ( array_values( $items ) as $index => $item ) {
+				itpulse_render_repeater_item( $subfields, $name, $id, (string) $index, is_array( $item ) ? $item : array(), $item_label, $title_key );
+			}
+			?>
+		</div>
+		<template class="itp-repeater__template">
+			<?php itpulse_render_repeater_item( $subfields, $name, $id, '__i__', array(), $item_label, $title_key ); ?>
+		</template>
+		<button type="button" class="button itp-btn itp-repeater__add">
+			<span class="dashicons dashicons-plus-alt2" aria-hidden="true"></span>
+			<?php echo esc_html( $field['add_label'] ?? __( 'Add', 'itpulse' ) ); ?>
+		</button>
+	</div>
+	<?php
+}
+
+/**
+ * One repeater item.
+ *
+ * @param array  $subfields  Sub-field definitions.
+ * @param string $name       Repeater input name.
+ * @param string $id         Repeater id.
+ * @param string $index      Item index, or the __i__ placeholder.
+ * @param array  $item       Saved item.
+ * @param string $item_label Fallback title.
+ * @param string $title_key  Sub-field whose value titles the card.
+ */
+function itpulse_render_repeater_item( $subfields, $name, $id, $index, $item, $item_label, $title_key ) {
+	$title = isset( $item[ $title_key ] ) && is_scalar( $item[ $title_key ] ) && '' !== (string) $item[ $title_key ] ? (string) $item[ $title_key ] : $item_label;
+	?>
+	<details class="itp-repeater__item" <?php echo '__i__' === $index ? 'open' : ''; ?>>
+		<summary class="itp-repeater__head">
+			<span class="itp-repeater__title"><?php echo esc_html( $title ); ?></span>
+			<span class="itp-repeater__actions">
+				<button type="button" class="button-link itp-repeater__up" aria-label="<?php esc_attr_e( 'Move up', 'itpulse' ); ?>"><span class="dashicons dashicons-arrow-up-alt2" aria-hidden="true"></span></button>
+				<button type="button" class="button-link itp-repeater__down" aria-label="<?php esc_attr_e( 'Move down', 'itpulse' ); ?>"><span class="dashicons dashicons-arrow-down-alt2" aria-hidden="true"></span></button>
+				<button type="button" class="button-link itp-repeater__remove" aria-label="<?php esc_attr_e( 'Remove', 'itpulse' ); ?>"><span class="dashicons dashicons-trash" aria-hidden="true"></span></button>
+			</span>
+		</summary>
+		<div class="itp-repeater__body">
+			<?php
+			foreach ( $subfields as $sub => $subfield ) {
+				$subfield = itpulse_field_defaults( $subfield );
+				$value    = array_key_exists( $sub, $item ) ? $item[ $sub ] : $subfield['default'];
+				itpulse_render_field_row( $subfield, $name . '[' . $index . '][' . $sub . ']', $id . '-' . $index . '-' . $sub, $value );
+			}
+			?>
+		</div>
+	</details>
 	<?php
 }

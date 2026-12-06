@@ -93,14 +93,14 @@ add_action(
 );
 
 /*
- * A bound paragraph whose detail has not been filled in would leave an empty
- * <p> behind; drop it instead.
+ * A paragraph bound to any ITPulse source whose detail has not been filled in
+ * would leave an empty <p> behind; drop it instead.
  */
 add_filter(
 	'render_block_core/paragraph',
 	function ( $content, $block ) {
 		$source = $block['attrs']['metadata']['bindings']['content']['source'] ?? '';
-		if ( 'itpulse/business' === $source && '' === trim( wp_strip_all_tags( $content ) ) ) {
+		if ( 0 === strpos( (string) $source, 'itpulse/' ) && '' === trim( wp_strip_all_tags( $content ) ) ) {
 			return '';
 		}
 		return $content;

@@ -1,0 +1,35 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "itpulse/social-icons",
+	"title": "Business Social Icons",
+	"category": "itpulse",
+	"icon": "share",
+	"description": "Icons for the social profiles entered in Appearance → ITPulse → Social.",
+	"textdomain": "itpulse",
+	"attributes": {
+		"size": { "type": "string", "default": "has-normal-icon-size" },
+		"look": { "type": "string", "default": "" }
+	},
+	"supports": {
+		"html": false,
+		"align": [ "left", "center", "right" ],
+		"spacing": { "margin": true }
+	},
+	"render": "file:./render.php",
+	"itpulse": {
+		"controls": [
+			{ "attr": "size", "type": "select", "label": "Size", "options": [
+				{ "value": "has-small-icon-size", "label": "Small" },
+				{ "value": "has-normal-icon-size", "label": "Normal" },
+				{ "value": "has-large-icon-size", "label": "Large" },
+				{ "value": "has-huge-icon-size", "label": "Huge" }
+			] },
+			{ "attr": "look", "type": "select", "label": "Style", "options": [
+				{ "value": "", "label": "Brand colours" },
+				{ "value": "is-style-logos-only", "label": "Logos only" },
+				{ "value": "is-style-pill-shape", "label": "Pill shape" }
+			] }
+		]
+	}
+}

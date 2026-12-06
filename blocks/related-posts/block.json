@@ -1,0 +1,33 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "itpulse/related-posts",
+	"title": "Related Posts",
+	"category": "itpulse",
+	"icon": "admin-post",
+	"description": "Posts in the same category or with shared tags. Settings in Appearance → ITPulse → Blog.",
+	"textdomain": "itpulse",
+	"usesContext": [ "postId" ],
+	"attributes": {
+		"title": { "type": "string", "default": "Related articles" },
+		"count": { "type": "number", "default": 0 },
+		"showImage": { "type": "boolean", "default": true },
+		"showDate": { "type": "boolean", "default": true },
+		"showExcerpt": { "type": "boolean", "default": false }
+	},
+	"supports": {
+		"html": false,
+		"align": [ "wide", "full" ],
+		"spacing": { "margin": true, "padding": true }
+	},
+	"render": "file:./render.php",
+	"itpulse": {
+		"controls": [
+			{ "attr": "title", "type": "text", "label": "Heading" },
+			{ "attr": "count", "type": "range", "label": "Posts (0 = Blog setting)", "min": 0, "max": 12 },
+			{ "attr": "showImage", "type": "toggle", "label": "Featured image" },
+			{ "attr": "showDate", "type": "toggle", "label": "Date" },
+			{ "attr": "showExcerpt", "type": "toggle", "label": "Excerpt" }
+		]
+	}
+}

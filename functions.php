@@ -24,8 +24,22 @@ if ( ! defined( 'ITPULSE_UPDATE_REPO' ) ) {
 	define( 'ITPULSE_UPDATE_REPO', 'mohamedanfas184-bit/itpulse' );
 }
 
+// Foundation.
 require ITPULSE_DIR . '/inc/settings.php';
 require ITPULSE_DIR . '/inc/settings-schema.php';
 require ITPULSE_DIR . '/inc/setup.php';
 require ITPULSE_DIR . '/inc/business.php';
 require ITPULSE_DIR . '/inc/updater.php';
+
+// Features.
+require ITPULSE_DIR . '/inc/locations.php';
+require ITPULSE_DIR . '/inc/seo.php';
+require ITPULSE_DIR . '/inc/blocks.php';
+require ITPULSE_DIR . '/inc/header.php';
+require ITPULSE_DIR . '/inc/design.php';
+require ITPULSE_DIR . '/inc/performance.php';
+require ITPULSE_DIR . '/inc/embeds.php';
+require ITPULSE_DIR . '/inc/integrations.php';
+require ITPULSE_DIR . '/inc/blog.php';
+require ITPULSE_DIR . '/inc/tools.php';
+require ITPULSE_DIR . '/inc/ai.php';
